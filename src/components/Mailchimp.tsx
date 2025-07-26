@@ -20,37 +20,53 @@ type NewsletterProps = {
 };
 
 export const Mailchimp = ({ newsletter }: { newsletter: NewsletterProps }) => {
-  const [email, setEmail] = useState<string>("");
-  const [error, setError] = useState<string>("");
-  const [touched, setTouched] = useState<boolean>(false);
+  // Contact form state
+  const [form, setForm] = useState({ name: "", email: "", message: "" });
+  const [formError, setFormError] = useState("");
+  const [formSuccess, setFormSuccess] = useState("");
+  const [sending, setSending] = useState(false);
 
-  const validateEmail = (email: string): boolean => {
-    if (email === "") {
-      return true;
-    }
-
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailPattern.test(email);
+  const validateForm = () => {
+    if (!form.name.trim()) return "Name is required.";
+    if (!form.email.trim()) return "Email is required.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) return "Invalid email address.";
+    if (!form.message.trim()) return "Message is required.";
+    return "";
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setEmail(value);
-
-    if (!validateEmail(value)) {
-      setError("Please enter a valid email address.");
-    } else {
-      setError("");
-    }
+  const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    setFormError("");
+    setFormSuccess("");
   };
 
-  const debouncedHandleChange = debounce(handleChange, 2000);
-
-  const handleBlur = () => {
-    setTouched(true);
-    if (!validateEmail(email)) {
-      setError("Please enter a valid email address.");
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errorMsg = validateForm();
+    if (errorMsg) {
+      setFormError(errorMsg);
+      return;
     }
+    setSending(true);
+    setFormError("");
+    setFormSuccess("");
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setFormSuccess("Message sent successfully!");
+        setForm({ name: "", email: "", message: "" });
+      } else {
+        setFormError(data.error || "Failed to send message.");
+      }
+    } catch (err) {
+      setFormError("Failed to send message.");
+    }
+    setSending(false);
   };
 
   return (
@@ -121,7 +137,99 @@ export const Mailchimp = ({ newsletter }: { newsletter: NewsletterProps }) => {
       >
         {newsletter.description}
       </Text>
-      <Flex gap="12" wrap horizontal="center" style={{ width: "100%", flexWrap: 'wrap', justifyContent: 'center', marginTop: 8 }}>
+      {/* Contact Form */}
+      <form onSubmit={handleFormSubmit} style={{ width: "80%", marginBottom: 16 }}>
+        <Flex gap="16" horizontal="center" style={{ marginBottom: 8, width: "100%" }}>
+          <Column style={{ flex: 1 }}>
+            <label htmlFor="name" style={{ fontWeight: 500, marginBottom: 4, color: "var(--neutral-medium)", fontSize: 16, marginLeft: 4, textAlign: "left" }}>Name:</label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              value={form.name}
+              onChange={handleFormChange}
+              placeholder="Enter your name"
+              style={{
+                width: "100%",
+                padding: "10px 14px",
+                borderRadius: 8,
+                border: "1px solid white",
+                background: "var(--surface)",
+                color: "var(--neutral-strong)",
+                fontSize: 16,
+                outline: "none",
+                boxShadow: "0 1px 4px 0 rgba(0,0,0,0.04)",
+                marginBottom: 8,
+              }}
+              required
+            />
+          </Column>
+          <Column style={{ flex: 1 }}>
+            <label htmlFor="email" style={{ fontWeight: 500, marginBottom: 4, color: "var(--neutral-medium)", fontSize: 16, marginLeft: 4, textAlign: "left" }}>Email:</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              value={form.email}
+              onChange={handleFormChange}
+              placeholder="Enter your email"
+              style={{
+                width: "100%",
+                padding: "10px 14px",
+                borderRadius: 8,
+                border: "1px solid white",
+                background: "var(--surface)",
+                color: "var(--neutral-strong)",
+                fontSize: 16,
+                outline: "none",
+                boxShadow: "0 1px 4px 0 rgba(0,0,0,0.04)",
+                marginBottom: 8,
+              }}
+              required
+            />
+          </Column>
+        </Flex>
+        <Column fillWidth style={{ marginBottom: 8, width: "100%" }}>
+          <label htmlFor="message" style={{ fontWeight: 500, marginBottom: 4, color: "var(--neutral-medium)", fontSize: 16, marginLeft: 4, textAlign: "left" }}>Message:</label>
+          <textarea
+            id="message"
+            name="message"
+            value={form.message}
+            onChange={handleFormChange}
+            placeholder="Type your message here..."
+            rows={4}
+            style={{
+              width: "100%",
+              padding: "10px 14px",
+              borderRadius: 8,
+              border: "1px solid white",
+              background: "var(--surface)",
+              color: "var(--neutral-strong)",
+              fontSize: 16,
+              outline: "none",
+              resize: "vertical",
+              boxShadow: "0 1px 4px 0 rgba(0,0,0,0.04)",
+              marginBottom: 8,
+            }}
+            required
+          />
+        </Column>
+        {formError && <Text style={{ color: "#e74c3c", marginBottom: 8 }}>{formError}</Text>}
+        {formSuccess && <Text style={{ color: "#27ae60", marginBottom: 8 }}>{formSuccess}</Text>}
+        <Flex horizontal="center" style={{ width: "100%" }}>
+          <Button
+            prefixIcon="send"
+            label={sending ? "Sending..." : "Send"}
+            size="m"
+            weight="default"
+            variant="primary"
+            style={{ minWidth: 160, marginBottom: 16, marginTop: 4 }}
+            type="submit"
+            disabled={sending}
+          />
+        </Flex>
+      </form>
+      <Flex gap="12" wrap horizontal="center" style={{ width: "100%", flexWrap: 'wrap', justifyContent: 'center' }}>
         {social.map((item) =>
           item.link ? (
             <Button
@@ -147,6 +255,17 @@ export const Mailchimp = ({ newsletter }: { newsletter: NewsletterProps }) => {
             style={{ minWidth: 160, marginBottom: 8 }}
           />
         )}
+        {/* Download CV Button - styled same as Schedule a call, placed to the right with gap. Uses download attribute for auto download. */}
+        <a href="/Garcia, Jedidia Shekainah - CV.pdf" download style={{ textDecoration: 'none' }}>
+          <Button
+            prefixIcon="fileDownload"
+            label="Download CV"
+            size="m"
+            weight="default"
+            variant="primary"
+            style={{ minWidth: 160, marginBottom: 8 }}
+          />
+        </a>
       </Flex>
     </Column>
   );

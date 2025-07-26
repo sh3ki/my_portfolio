@@ -285,7 +285,7 @@ const technologies = {
       orientation: "vertical",
     },
     {
-      src: "/images/technologies/vertical-3.jpg",
+      src: "/images/technologies/vertical-3.t",
       alt: "image",
       orientation: "vertical",
     },
